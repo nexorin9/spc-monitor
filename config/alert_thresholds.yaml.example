@@ -1,0 +1,65 @@
+# 告警阈值配置文件示例
+# 路径: config/alert_thresholds.yaml
+
+# 全局默认阈值
+defaults:
+  critical_threshold: 10.0    # 超过此值触发critical告警
+  warning_threshold: 8.0     # 超过此值触发warning告警
+
+# 按病种代码设置自定义阈值
+disease_thresholds:
+  AMI:
+    avg_length_of_stay:
+      critical: 12.0
+      warning: 10.0
+    avg_cost:
+      critical: 50000
+      warning: 40000
+    mortality_rate:
+      critical: 0.10
+      warning: 0.08
+
+  CHF:
+    avg_length_of_stay:
+      critical: 14.0
+      warning: 12.0
+    avg_cost:
+      critical: 45000
+      warning: 38000
+
+  Stroke:
+    avg_length_of_stay:
+      critical: 20.0
+      warning: 18.0
+    avg_cost:
+      critical: 60000
+      warning: 50000
+
+  COPD:
+    avg_length_of_stay:
+      critical: 16.0
+      warning: 14.0
+    avg_cost:
+      critical: 40000
+      warning: 35000
+
+# 按指标名称设置阈值（用于未匹配到病种的情况）
+metric_thresholds:
+  avg_length_of_stay:
+    critical: 15.0
+    warning: 12.0
+  avg_cost:
+    critical: 55000
+    warning: 45000
+  mortality_rate:
+    critical: 0.15
+    warning: 0.10
+
+# 告警规则配置
+alert_rules:
+  # 是否启用SPC Western Electric Rules
+  enable_spc_rules: true
+  # 是否启用自定义阈值规则
+  enable_custom_threshold: true
+  # 同时满足SPC规则和阈值规则时，取更严重的级别
+  use_max_severity: true

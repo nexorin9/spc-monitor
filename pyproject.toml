@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "spc-monitor"
+version = "1.0.0"
+description = "单病种SPC实时监控仪表盘"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "rich>=13.0.0",
+    "click>=8.1.0",
+    "pandas>=2.0.0",
+    "scipy>=1.10.0",
+    "jinja2>=3.1.0",
+]
+
+[project.scripts]
+spc-monitor = "src.cli:cli"
+
+[tool.setuptools.packages.find]
+where = ["."]

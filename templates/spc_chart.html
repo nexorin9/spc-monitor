@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPC控制图 - 单病种质量监控</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+        }
+        .header {
+            background: #16213e;
+            padding: 20px 30px;
+            border-bottom: 1px solid #0f3460;
+        }
+        .header h1 {
+            font-size: 24px;
+            color: #00d9ff;
+        }
+        .header .subtitle {
+            color: #888;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        .controls {
+            padding: 15px 30px;
+            background: #16213e;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .control-group label {
+            color: #888;
+            font-size: 14px;
+        }
+        select {
+            background: #0f3460;
+            color: #fff;
+            border: 1px solid #00d9ff;
+            padding: 8px 12px;
+            border-radius: 4px;
+            min-width: 150px;
+        }
+        .main-content {
+            display: flex;
+            flex-wrap: wrap;
+            padding: 20px 30px;
+            gap: 20px;
+        }
+        .chart-container {
+            flex: 1;
+            min-width: 600px;
+            background: #16213e;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .chart-title {
+            font-size: 16px;
+            color: #00d9ff;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #0f3460;
+        }
+        #chart {
+            width: 100%;
+            height: 400px;
+        }
+        .sidebar {
+            width: 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .alert-panel {
+            background: #16213e;
+            border-radius: 8px;
+            padding: 20px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        .alert-title {
+            font-size: 16px;
+            color: #ff6b6b;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #0f3460;
+        }
+        .alert-item {
+            background: #1a1a2e;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-left: 3px solid;
+        }
+        .alert-item.critical {
+            border-left-color: #ff4757;
+        }
+        .alert-item.warning {
+            border-left-color: #ffa502;
+        }
+        .alert-item.info {
+            border-left-color: #2ed573;
+        }
+        .alert-date {
+            font-size: 12px;
+            color: #888;
+        }
+        .alert-message {
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        .alert-type {
+            font-size: 11px;
+            color: #00d9ff;
+            background: #0f3460;
+            padding: 2px 6px;
+            border-radius: 3px;
+            display: inline-block;
+            margin-top: 5px;
+        }
+        .no-data {
+            text-align: center;
+            color: #888;
+            padding: 40px;
+        }
+        @media (max-width: 900px) {
+            .main-content {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+            }
+            .chart-container {
+                min-width: unset;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>单病种SPC实时监控仪表盘</h1>
+        <div class="subtitle">统计过程控制 - 异常实时预警</div>
+    </div>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>病种：</label>
+            <select id="disease-select">
+                <option value="">-- 选择病种 --</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label>指标：</label>
+            <select id="metric-select">
+                <option value="">-- 选择指标 --</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="chart-container">
+            <div class="chart-title">X̄-R 控制图</div>
+            <div id="chart">加载中...</div>
+        </div>
+
+        <div class="sidebar">
+            <div class="alert-panel">
+                <div class="alert-title">告警记录</div>
+                <div id="alerts-container">
+                    <div class="no-data">暂无告警</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局数据
+        let chartData = {
+            dates: [],
+            values: [],
+            ucl: 0,
+            lcl: 0,
+            cl: 0,
+            xbar: 0,
+            rbar: 0
+        };
+
+        let alertsData = [];
+
+        // 初始化ECharts
+        const chart = echarts.init(document.getElementById('chart'));
+
+        // 绘制控制图
+        function renderChart() {
+            const option = {
+                backgroundColor: 'transparent',
+                tooltip: {
+                    trigger: 'axis',
+                    formatter: function(params) {
+                        const idx = params[0].dataIndex;
+                        let html = `${chartData.dates[idx]}<br/>`;
+                        html += `值: ${params[0].value}<br/>`;
+                        if (params[0].value > chartData.ucl || params[0].value < chartData.lcl) {
+                            html += '<span style="color:#ff4757">⚠ 超控制限</span>';
+                        }
+                        return html;
+                    }
+                },
+                legend: {
+                    data: ['数据点', 'UCL', 'CL', 'LCL'],
+                    textStyle: { color: '#888' }
+                },
+                grid: {
+                    left: '50',
+                    right: '30',
+                    top: '40',
+                    bottom: '50'
+                },
+                xAxis: {
+                    type: 'category',
+                    data: chartData.dates,
+                    axisLine: { lineStyle: { color: '#0f3460' } },
+                    axisLabel: { color: '#888' }
+                },
+                yAxis: {
+                    type: 'value',
+                    name: '指标值',
+                    nameTextStyle: { color: '#888' },
+                    axisLine: { lineStyle: { color: '#0f3460' } },
+                    axisLabel: { color: '#888' },
+                    splitLine: { lineStyle: { color: '#1a1a2e' } }
+                },
+                series: [
+                    {
+                        name: '数据点',
+                        type: 'line',
+                        data: chartData.values,
+                        markPoint: {
+                            symbol: 'circle',
+                            symbolSize: 8,
+                            itemStyle: {
+                                color: function(param) {
+                                    const v = param.value;
+                                    if (v > chartData.ucl || v < chartData.lcl) return '#ff4757';
+                                    return '#00d9ff';
+                                }
+                            },
+                            data: []
+                        },
+                        lineStyle: { color: '#00d9ff', width: 2 },
+                        itemStyle: { color: '#00d9ff' }
+                    },
+                    {
+                        name: 'UCL',
+                        type: 'line',
+                        data: Array(chartData.dates.length).fill(chartData.ucl),
+                        lineStyle: { color: '#ff4757', type: 'dashed', width: 1 },
+                        symbol: 'none'
+                    },
+                    {
+                        name: 'CL',
+                        type: 'line',
+                        data: Array(chartData.dates.length).fill(chartData.cl),
+                        lineStyle: { color: '#2ed573', type: 'dashed', width: 1 },
+                        symbol: 'none'
+                    },
+                    {
+                        name: 'LCL',
+                        type: 'line',
+                        data: Array(chartData.dates.length).fill(chartData.lcl),
+                        lineStyle: { color: '#ffa502', type: 'dashed', width: 1 },
+                        symbol: 'none'
+                    }
+                ]
+            };
+            chart.setOption(option);
+        }
+
+        // 渲染告警列表
+        function renderAlerts() {
+            const container = document.getElementById('alerts-container');
+            if (!alertsData || alertsData.length === 0) {
+                container.innerHTML = '<div class="no-data">暂无告警</div>';
+                return;
+            }
+
+            let html = '';
+            alertsData.forEach(alert => {
+                html += `
+                <div class="alert-item ${alert.severity}">
+                    <div class="alert-date">${alert.date}</div>
+                    <div class="alert-message">${alert.message}</div>
+                    <span class="alert-type">${alert.alert_type}</span>
+                </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        // 数据加载（由Python端注入）
+        function loadData(diseaseCode, metricName) {
+            // 预留接口，实际由DashboardGenerator注入
+            console.log('loadData', diseaseCode, metricName);
+        }
+
+        // 响应式
+        window.addEventListener('resize', () => {
+            chart.resize();
+        });
+    </script>
+</body>
+</html>

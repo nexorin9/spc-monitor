@@ -1,0 +1,47 @@
+# Webhook配置文件示例
+# 路径: config/webhook.yaml
+
+# 全局设置
+enabled: true                                    # 是否启用webhook推送
+min_severity: "info"                             # 最低告警级别：info, warning, critical
+
+# Webhook端点列表
+webhooks:
+  # 钉钉示例
+  - name: "钉钉告警群"
+    url: "https://oapi.dingtalk.com/robot/send?access_token=YOUR_DINGTALK_TOKEN"
+    type: "dingtalk"                              # 类型：dingtalk, wecom, feishu, generic
+    enabled: true
+    severity_filter: []                           # 空数组表示接收所有级别，也可指定如 ["critical", "warning"]
+
+  # 企业微信示例
+  - name: "企业微信告警群"
+    url: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=YOUR_WECOM_KEY"
+    type: "wecom"
+    enabled: false                                # 默认禁用，可改为true启用
+    severity_filter: ["critical", "warning"]       # 只接收critical和warning级别
+
+  # 飞书示例
+  - name: "飞书告警群"
+    url: "https://open.feishu.cn/open-apis/bot/v2/hook/YOUR_FEISHU_HOOK"
+    type: "feishu"
+    enabled: false
+    severity_filter: []                           # 接收所有级别
+
+  # 通用HTTP POST示例（可用于自定义接收端）
+  - name: "自定义接收端"
+    url: "https://your-api-server.com/webhook/spc-alerts"
+    type: "generic"
+    enabled: false
+    severity_filter: ["critical"]                 # 只接收critical级别
+
+# 告警格式说明：
+# - dingtalk: 使用markdown格式，支持Emoji
+# - wecom: 使用markdown格式，与钉钉兼容
+# - feishu: 使用interactive卡片格式
+# - generic: 通用JSON格式，包含完整告警信息
+#
+# severity_filter 说明：
+# - [] (空数组): 接收所有级别的告警
+# - ["critical"]: 只接收关键告警
+# - ["critical", "warning"]: 接收关键和警告级别
